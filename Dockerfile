@@ -13,9 +13,7 @@ COPY . /var/www/html/
 COPY render-start.sh /usr/local/bin/render-start
 
 RUN chmod 755 /usr/local/bin/render-start \
-    && chown -R www-data:www-data /var/www/html \
-    && printf '%s\\n' 'ServerTokens Prod' 'ServerSignature Off' >> /etc/apache2/conf-available/security.conf \
-    && a2enconf security
+    && chown -R www-data:www-data /var/www/html
 
 WORKDIR /var/www/html
 EXPOSE 10000
