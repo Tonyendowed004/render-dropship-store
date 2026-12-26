@@ -16,7 +16,7 @@ function paystack_verify_order(PDO $pdo,string $reference): int {
     if(!$o)throw new RuntimeException('Payment reference not found.');
     if($o['payment_status']==='paid')return (int)$o['id'];
     $r=paystack_request('GET','transaction/verify/'.rawurlencode($reference));$d=$r['data']??[];
-    $currency=strtoupper((string)(getenv('PAYSTACK_CURRENCY')?:getenv('STORE_CURRENCY')?:'USD'));
+    $currency='NGN';
     $expected=(int)round((float)$o['subtotal']*100);
     if(($d['status']??'')!=='success'||($d['reference']??'')!==$reference||(int)($d['amount']??0)!==$expected||strtoupper((string)($d['currency']??''))!==$currency)throw new RuntimeException('Payment is not verified or amount/currency does not match this order.');
     $u=$pdo->prepare("UPDATE orders SET payment_status='paid',fulfilment_status='needs_logistics' WHERE id=? AND payment_status='pending'");
