@@ -89,3 +89,9 @@ Configure authenticated SMTP in Render Environment:
 | `SMTP_ENCRYPTION` | `tls` for port 587, or `ssl` for port 465 |
 
 Use the SMTP host, port and app password supplied by your email provider. Do not put SMTP credentials in GitHub. Registration can be completed while mail delivery is unavailable, but the customer cannot sign in until they receive and use a valid verification link.
+
+## Password reset and password visibility
+
+The sign-in page includes a "Forgot password?" link. Customers receive a one-hour password-reset link by the same authenticated SMTP configuration used for email verification. Reset tokens are stored as SHA-256 hashes and are single-use. Registration requires matching password and confirmation fields; registration and sign-in include show-password controls.
+
+No additional Render environment variables are needed beyond the SMTP variables listed above.
