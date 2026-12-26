@@ -62,3 +62,27 @@ try {
     http_response_code(500);
     exit('Database connection failed. Verify the TiDB host, port, database, username, password and TLS settings in Render.');
 }
+
+
+// One-time conversion of the existing USD catalogue prices to NGN.
+try {
+    $rate = (float) (getenv('USD_TO_NGN_RATE') ?: '1500');
+    $markup = max(0.0, (float) (getenv('DEFAULT_MARKUP_PERCENT') ?: '40'));
+    if ($rate <= 0) { throw new RuntimeException('USD_TO_NGN_RATE must be greater than zero.'); }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS app_migrations (migration_key VARCHAR(100) NOT NULL PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $check = $pdo->prepare('SELECT migration_key FROM app_migrations WHERE migration_key=?');
+    $check->execute(['catalogue_prices_ngn_1500_v1']);
+    if (!$check->fetchColumn()) {
+        $pdo->beginTransaction();
+        $convert = $pdo->prepare('UPDATE products SET price=CEIL((supplier_cost * ? * (1 + ? / 100)) / 100) * 100');
+        $convert->execute([$rate, $markup]);
+        $mark = $pdo->prepare('INSERT INTO app_migrations(migration_key) VALUES(?)');
+        $mark->execute(['catalogue_prices_ngn_1500_v1']);
+        $pdo->commit();
+    }
+} catch (Throwable $migrationError) {
+    if ($pdo->inTransaction()) { $pdo->rollBack(); }
+    error_log('NGN catalogue price migration failed: ' . $migrationError->getMessage());
+    http_response_code(500);
+    exit('Store currency setup failed. Please contact the administrator.');
+}
