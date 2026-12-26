@@ -4,14 +4,14 @@ declare(strict_types=1);
 /*
  * Render + TiDB Cloud connection.
  * TiDB Cloud public endpoints require TLS. The official PHP image installs
- * the system CA bundle; DB_SSL_CA may override its path when needed.
+ * the ISRG Root X1 CA is installed in the image; DB_SSL_CA may override it.
  */
 $host = trim((string) (getenv('DB_HOST') ?: ''));
 $port = (int) (getenv('DB_PORT') ?: '4000');
 $dbname = trim((string) (getenv('DB_NAME') ?: ''));
 $user = trim((string) (getenv('DB_USER') ?: ''));
 $pass = (string) (getenv('DB_PASS') ?: '');
-$sslCa = trim((string) (getenv('DB_SSL_CA') ?: '/etc/ssl/certs/ca-certificates.crt'));
+$sslCa = trim((string) (getenv('DB_SSL_CA') ?: '/usr/local/share/ca-certificates/isrgrootx1.crt'));
 
 if ($host === '' || $dbname === '' || $user === '' || $pass === '') {
     error_log('Database configuration incomplete: DB_HOST, DB_NAME, DB_USER and DB_PASS are required.');
