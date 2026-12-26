@@ -57,7 +57,7 @@ Set the Paystack webhook URL to `https://YOUR-RENDER-SERVICE/paystack-webhook.ph
 3. Search by CJ PID, product SKU or variant SKU; import the exact variant.
 4. Review supplier cost, retail price, product details and stock before publishing.
 5. At checkout, the store requests a CJ freight quote for the destination and cart. The selected shipping cost is included in the Paystack amount.
-6. After verified payment, an admin can submit the order to CJ. CJ creates the order unpaid (`payType=3)); sign in to CJ to review and pay/confirm it.
+6. After verified payment, an admin can submit the order to CJ. CJ creates the order unpaid (`payType=3`); sign in to CJ to review and pay/confirm it.
 
 ## Important operating limits
 
