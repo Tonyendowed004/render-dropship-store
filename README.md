@@ -66,3 +66,8 @@ Set the Paystack webhook URL to `https://YOUR-RENDER-SERVICE/paystack-webhook.ph
 - Supplier prices and freight quotes are treated as USD. Do not change currencies without implementing and testing a reliable exchange-rate conversion process.
 - Configure customer support, refunds/returns, tax and duty disclosures, privacy policy, backups and monitoring before live sales.
 - Test registration, login, cart, checkout, Paystack callback/webhook and admin fulfilment using test credentials before launch.
+
+
+## Refer & Earn rewards
+
+The database connection automatically creates the referral tables. Customers can open `referral.php` to generate a unique invitation link. A referred customer must register through that link and complete their first successful Paystack NGN order. The inviter receives ₦1,000 referral credit and the new customer receives ₦500 referral credit. Rewards are recorded once per qualifying order and displayed in each customer's referral dashboard. These credits are tracked in the referral ledger; applying them as checkout discounts is not enabled in this release.
