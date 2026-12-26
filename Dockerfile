@@ -1,7 +1,9 @@
 FROM php:8.3-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates libcurl4-openssl-dev libonig-dev \
+    && apt-get install -y --no-install-recommends ca-certificates curl libcurl4-openssl-dev libonig-dev \
+    && curl -fsSL https://letsencrypt.org/certs/isrgrootx1.pem -o /usr/local/share/ca-certificates/isrgrootx1.crt \
+    && update-ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 RUN docker-php-ext-install pdo_mysql mysqli mbstring curl \
