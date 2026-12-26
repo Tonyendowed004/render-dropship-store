@@ -9,8 +9,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $name=trim((string)($_POST['name']??''));
     $email=strtolower(trim((string)($_POST['email']??'')));
     $pw=(string)($_POST['password']??'');
-    if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pw)<10){
-        $error='Enter a valid name/email and a password of at least 10 characters.';
+    $confirm=(string)($_POST['confirm_password']??'');
+    if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pw)<10||$pw!==$confirm){
+        $error=$pw!==$confirm?'The passwords do not match.':'Enter a valid name/email and a password of at least 10 characters.';
     } else {
         try {
             $refCode=(string)($_SESSION['pending_referral_code']??'');
@@ -50,6 +51,6 @@ page_start('Create account');
 <form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>">
 <label>Full name</label><input name="name" required maxlength="120" autocomplete="name">
 <label>Email address</label><input type="email" name="email" required autocomplete="email">
-<label>Password (10+ characters)</label><input type="password" name="password" minlength="10" required autocomplete="new-password">
+<label>Password (10+ characters)</label><input id="reg-password" type="password" name="password" minlength="10" required autocomplete="new-password"><label>Confirm password</label><input id="reg-confirm-password" type="password" name="confirm_password" minlength="10" required autocomplete="new-password"><label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:0 0 14px"><input type="checkbox" style="width:auto;margin:0" onchange="toggleRegistrationPasswords(this)"> Show passwords</label><script>function toggleRegistrationPasswords(box){document.getElementById("reg-password").type=box.checked?"text":"password";document.getElementById("reg-confirm-password").type=box.checked?"text":"password";}</script>
 <button>Create account</button></form><p>Already registered? <a href="login.php">Sign in</a></p></div>
 <?php page_end(); ?>
