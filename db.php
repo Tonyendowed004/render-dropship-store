@@ -64,6 +64,18 @@ try {
 }
 
 
+// Email verification columns. Existing customers remain verified; new registrations explicitly start unverified.
+$usersColumns = $pdo->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('email_verified', $usersColumns, true)) {
+    $pdo->exec("ALTER TABLE users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 1");
+}
+if (!in_array('email_verification_token_hash', $usersColumns, true)) {
+    $pdo->exec("ALTER TABLE users ADD COLUMN email_verification_token_hash CHAR(64) NULL");
+}
+if (!in_array('email_verification_expires', $usersColumns, true)) {
+    $pdo->exec("ALTER TABLE users ADD COLUMN email_verification_expires DATETIME NULL");
+}
+
 // Referral programme tables (safe to run on existing databases).
 $pdo->exec("CREATE TABLE IF NOT EXISTS referral_codes (user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT fk_referral_code_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 $pdo->exec("CREATE TABLE IF NOT EXISTS referrals (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, inviter_id BIGINT UNSIGNED NOT NULL, invitee_id BIGINT UNSIGNED NOT NULL UNIQUE, referral_code VARCHAR(20) NOT NULL, status ENUM('pending','qualified') NOT NULL DEFAULT 'pending', qualified_order_id BIGINT UNSIGNED NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, qualified_at TIMESTAMP NULL, CONSTRAINT fk_referral_inviter FOREIGN KEY(inviter_id) REFERENCES users(id), CONSTRAINT fk_referral_invitee FOREIGN KEY(invitee_id) REFERENCES users(id), INDEX(status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
