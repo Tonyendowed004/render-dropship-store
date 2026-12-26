@@ -3,6 +3,7 @@ require_once __DIR__.'/cj_api.php';
 require_admin();
 $error='';
 $catalogue=$_SESSION['cj_import_catalogue']??[];
+$bulkReport=$_SESSION['cj_bulk_import_report']??null;
 if($_SERVER['REQUEST_METHOD']==='POST'){
  verify_csrf();
  $action=$_POST['action']??'';
@@ -17,7 +18,44 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    if(!$items && isset($r['data']['list']) && is_array($r['data']['list']))$items=$r['data']['list'];
    $_SESSION['cj_import_catalogue']=$items;
    $catalogue=$items;
+   unset($_SESSION['cj_bulk_import_report']);
+   $bulkReport=null;
    if(!$catalogue)throw new RuntimeException('CJ returned no products. Try again or search by a product SKU.');
+  }elseif($action==='bulk_import'){
+   $catalogue=$_SESSION['cj_import_catalogue']??[];
+   if(!$catalogue)throw new RuntimeException('Load the first 20 CJ products before running the bulk importer.');
+   $markup=max(0,(float)(getenv('DEFAULT_MARKUP_PERCENT')?:40));
+   $insert=$pdo->prepare('INSERT INTO products(cj_pid,cj_vid,sku,title,description,image_url,supplier_cost,price,active) VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE cj_pid=VALUES(cj_pid),sku=VALUES(sku),title=VALUES(title),description=VALUES(description),image_url=VALUES(image_url),supplier_cost=VALUES(supplier_cost),price=VALUES(price),active=1');
+   $success=[];$failed=[];
+   foreach($catalogue as $item){
+    $pid=(string)($item['id']??$item['pid']??$item['productId']??'');
+    $name=(string)($item['nameEn']??$item['productNameEn']??'CJ product');
+    if($pid===''){$failed[]=$name.': missing product PID';continue;}
+    try{
+     $detail=cj_request('GET','product/query',['pid'=>$pid]);
+     $product=$detail['data']??null;
+     $variants=is_array($product)?($product['variants']??[]):[];
+     if(!is_array($variants)||!$variants)throw new RuntimeException('No variants returned by CJ.');
+     $chosen=null;
+     foreach($variants as $variant){
+      $vid=(string)($variant['vid']??'');
+      $cost=(float)($variant['variantSellPrice']??$product['sellPrice']??0);
+      if($vid!==''&&$cost>0){$chosen=$variant;break;}
+     }
+     if(!$chosen)throw new RuntimeException('No variant with a valid ID and supplier price.');
+     $vid=(string)$chosen['vid'];
+     $cost=(float)($chosen['variantSellPrice']??$product['sellPrice']??0);
+     $title=mb_substr(trim((string)($product['productNameEn']??$name)),0,255);
+     $sku=(string)($chosen['variantSku']??$product['productSku']??$item['sku']??'');
+     $img=(string)($chosen['variantImage']??$product['bigImage']??$item['bigImage']??$item['productImage']??'');
+     $description=(string)($product['description']??'');
+     $price=round($cost*(1+$markup/100),2);
+     $insert->execute([$pid,$vid,$sku,$title,$description,$img,$cost,$price]);
+     $success[]=$title;
+    }catch(Throwable $one){$failed[]=$name.': '.$one->getMessage();}
+   }
+   $_SESSION['cj_bulk_import_report']=['success'=>$success,'failed'=>$failed,'total'=>count($catalogue)];
+   header('Location: cj-import.php');exit;
   }elseif($action==='search'||$action==='view'){
    $term=trim((string)($_POST['term']??$_POST['pid']??''));
    if($term==='')throw new RuntimeException('Enter a CJ product PID, product SKU or variant SKU.');
@@ -62,9 +100,21 @@ page_start('Import CJ products');
 <h1>Import from CJdropshipping</h1>
 <div class="panel">
  <h2>Browse 20 CJ products</h2>
- <p>Load the first 20 products from CJ's catalogue, then open a product to select its variant.</p>
+ <p>Load the first 20 products from CJ's catalogue. The bulk importer will choose the first variant returned by CJ that has a variant ID and a supplier price, calculate your retail price using the configured markup, and publish it in your store.</p>
  <form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="browse"><button>Load first 20 products</button></form>
+ <?php if($catalogue):?>
+  <form method="post" style="margin-top:12px" onsubmit="return confirm('Import and publish all <?=count($catalogue)?> loaded catalogue products using the first valid CJ variant for each?');"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="bulk_import"><button type="submit">Automatically import and publish all <?=count($catalogue)?> products</button></form>
+ <?php endif?>
 </div>
+<?php if($bulkReport):?>
+ <div class="panel">
+  <h2>Bulk import results</h2>
+  <p><strong><?=count($bulkReport['success'])?></strong> products imported and published out of <?= (int)$bulkReport['total']?> loaded.</p>
+  <?php if($bulkReport['success']):?><h3>Published</h3><ul><?php foreach($bulkReport['success'] as $name):?><li><?=e($name)?></li><?php endforeach?></ul><?php endif?>
+  <?php if($bulkReport['failed']):?><h3>Not imported</h3><ul><?php foreach($bulkReport['failed'] as $reason):?><li><?=e($reason)?></li><?php endforeach?></ul><?php endif?>
+  <p>Check stock, shipping availability, product options and final retail prices in CJ and your admin dashboard before accepting orders.</p>
+ </div>
+<?php endif?>
 <div class="panel">
  <h2>Search by PID or SKU</h2>
  <form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="search"><label>CJ product PID / product SKU / variant SKU</label><input name="term" required><button>Search CJ catalogue</button></form>
@@ -72,8 +122,8 @@ page_start('Import CJ products');
 </div>
 <?php if($catalogue):?>
  <h2>CJ catalogue results</h2>
- <div class="panel"><p>Showing up to 20 catalogue products. Each product must have a selected variant before it is imported.</p>
- <?php foreach($catalogue as $item):$pid=(string)($item['id']??$item['pid']??'');$name=(string)($item['nameEn']??$item['productNameEn']??'CJ product');$image=(string)($item['bigImage']??$item['productImage']??'');$cost=(string)($item['sellPrice']??'');$sku=(string)($item['sku']??$item['spu']??$item['productSku']??'');?>
+ <div class="panel"><p>Showing up to 20 catalogue products.</p>
+ <?php foreach($catalogue as $item):$pid=(string)($item['id']??$item['pid']??$item['productId']??'');$name=(string)($item['nameEn']??$item['productNameEn']??'CJ product');$image=(string)($item['bigImage']??$item['productImage']??'');$cost=(string)($item['sellPrice']??'');$sku=(string)($item['sku']??$item['spu']??$item['productSku']??'');?>
   <div style="display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #ddd">
    <?php if($image):?><img src="<?=e($image)?>" alt="" style="width:88px;height:88px;object-fit:contain"><?php endif?>
    <div style="flex:1"><strong><?=e($name)?></strong><br><small>SKU: <?=e($sku)?> · Supplier price: $<?=e($cost)?></small></div>
