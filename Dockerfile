@@ -10,13 +10,13 @@ RUN docker-php-ext-install pdo_mysql mysqli mbstring curl \
     && a2enmod rewrite headers
 
 COPY . /var/www/html/
+COPY render-start.sh /usr/local/bin/render-start
 
-RUN chown -R www-data:www-data /var/www/html \
-    && printf '%s\n' 'ServerTokens Prod' 'ServerSignature Off' >> /etc/apache2/conf-available/security.conf \
+RUN chmod 755 /usr/local/bin/render-start \
+    && chown -R www-data:www-data /var/www/html \
+    && printf '%s\\n' 'ServerTokens Prod' 'ServerSignature Off' >> /etc/apache2/conf-available/security.conf \
     && a2enconf security
 
 WORKDIR /var/www/html
-
-# Render supplies PORT. Apache is configured at container startup to use it.
 EXPOSE 10000
-CMD ["/bin/sh", "-c", "PORT=${PORT:-10000}; sed -ri 's/^Listen [0-9]+/Listen '"$PORT"'/' /etc/apache2/ports.conf; sed -ri 's/<VirtualHost \\*:([0-9]+)>/<VirtualHost *:'"$PORT"'>/' /etc/apache2/sites-available/000-default.conf; exec apache2-foreground"]
+CMD ["/usr/local/bin/render-start"]
