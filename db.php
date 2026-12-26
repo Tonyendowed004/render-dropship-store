@@ -75,6 +75,12 @@ if (!in_array('email_verification_token_hash', $usersColumns, true)) {
 if (!in_array('email_verification_expires', $usersColumns, true)) {
     $pdo->exec("ALTER TABLE users ADD COLUMN email_verification_expires DATETIME NULL");
 }
+if (!in_array('password_reset_token_hash', $usersColumns, true)) {
+    $pdo->exec("ALTER TABLE users ADD COLUMN password_reset_token_hash CHAR(64) NULL");
+}
+if (!in_array('password_reset_expires', $usersColumns, true)) {
+    $pdo->exec("ALTER TABLE users ADD COLUMN password_reset_expires DATETIME NULL");
+}
 
 // Referral programme tables (safe to run on existing databases).
 $pdo->exec("CREATE TABLE IF NOT EXISTS referral_codes (user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT fk_referral_code_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
