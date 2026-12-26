@@ -1,39 +1,33 @@
 # Unirw CJ Dropshipping Store — PHP + MySQL
 
-This branch adds a Paystack checkout and CJ Dropshipping API integration to the existing PHP/MySQL storefront. Existing registration, login, cart, order history and admin product management are retained.
+This branch adds Paystack checkout and CJ Dropshipping API integration to the existing PHP/MySQL storefront. Customer registration, login, cart, order history and admin product management remain.
 
-## Integration included
-- Paystack transaction initialization from the server, unique order references, callback verification and signed webhook verification.
-- Payment verification checks successful status, exact amount, reference and currency before marking an order paid.
+## Features added
+- Secure server-side Paystack transaction initialization, unique references, callback verification and signed webhook validation.
+- Exact amount, currency, reference and successful payment verification before marking an order paid.
 - CJ API v2 authentication and product detail/variant import by PID, product SKU or variant SKU.
-- Imported variants are saved with CJ VID, supplier cost, SKU, image and a configurable suggested retail markup.
-- Admin can submit verified paid orders to CJ with the exact logistics service and origin country selected for that destination.
-- CJ submission uses payType=3: it creates the CJ order but does not debit CJ balance. Review and pay/confirm the order in your CJ account.
+- CJ freight calculation during checkout; the customer chooses an available CJ shipping method and pays the quoted shipping fee with the product total.
+- Paid orders are available in Admin for CJ order submission using the exact quoted carrier and shipping origin. Submission uses CJ payType=3 and creates the CJ order unpaid; the merchant reviews and pays/confirm it in CJ.
 
-## Required database migration
-For an existing database, run this once before deploying:
-```sql
-ALTER TABLE orders ADD COLUMN payment_reference VARCHAR(100) NULL UNIQUE;
-ALTER TABLE orders MODIFY fulfilment_status ENUM('awaiting_payment','needs_logistics','pending','submitted','failed','shipped','delivered','cancelled') NOT NULL DEFAULT 'awaiting_payment';
-```
-For a new database, run the updated `schema.sql`.
+## Existing database migration
+Run `migration-paystack-cj.sql` once on the existing MySQL database before deploying. For a new database, run the updated `schema.sql`.
 
-## Render environment variables
-Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, APP_URL, STORE_NAME, STORE_CURRENCY=USD, PAYSTACK_CURRENCY=USD, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, CJ_API_KEY, DEFAULT_MARKUP_PERCENT and ADMIN_SETUP_KEY. Do not add secrets to GitHub. Set Paystack test keys first; switch to live keys only after successful end-to-end testing. USD payments are listed by Paystack for eligible Nigerian integrations; confirm USD is enabled on your Paystack account.
+## Render environment
+Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, APP_URL (full HTTPS URL), STORE_NAME, STORE_CURRENCY=USD, PAYSTACK_CURRENCY=USD, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, CJ_API_KEY, CJ_DEFAULT_FROM_COUNTRY_CODE (a stock-origin country valid for the CJ products, commonly CN), DEFAULT_MARKUP_PERCENT and ADMIN_SETUP_KEY. Do not commit credentials. Use Paystack test keys until testing is complete. Confirm USD payments are enabled for your Nigerian Paystack account before launch.
 
 ## Paystack webhook
-Configure the HTTPS webhook URL as `https://YOUR-SERVICE/paystack-webhook.php` and enable charge.success. Configure the current webhook signing secret (whsec_) from Paystack. The endpoint also supports the legacy X-Paystack-Signature while migrating.
+Set webhook URL to `https://YOUR-SERVICE/paystack-webhook.php` and enable `charge.success`. Configure the current webhook signing secret (whsec_) from Paystack. The handler also supports legacy X-Paystack-Signature during migration.
 
 ## CJ setup and fulfilment
-1. Create a CJ API key in your CJ account.
-2. Add CJ_API_KEY to Render. CJ_PLATFORM_TOKEN is optional unless CJ requires it for your account.
-3. Open Admin > Import products from CJ. Search with a CJ PID or product/variant SKU and import the required variant.
-4. Confirm product cost, retail price, availability and destination shipping before publishing.
-5. After a customer payment is verified, open Admin and select Submit to CJ for that order. Enter the exact logistics name and origin country code available for that destination in your CJ account.
-6. The order is created in CJ unpaid (payType=3). Sign in to CJ, review shipping/freight and pay/confirm it from your CJ balance. This is intentional: the store does not assume a shipping method or spend CJ wallet funds without review.
+1. Create a CJ API key in your CJ account and add it to Render.
+2. Set CJ_DEFAULT_FROM_COUNTRY_CODE to an origin country that has stock for the products you import.
+3. Open Admin > Import products from CJ. Search by PID, product SKU or variant SKU, then import the exact variant.
+4. Check supplier cost, retail price, inventory and product details before publishing.
+5. During checkout, the store requests CJ shipping quotes for the destination and cart. The customer selects a method; its quote is added to Paystack checkout.
+6. After payment verification, open Admin and select Submit to CJ. The store submits the order using the selected logistics service. CJ creates it unpaid (payType=3); sign in to CJ to review the order and pay/confirm it from your CJ balance.
 
-## Important production notes
-- Paystack only supports the currencies and account markets enabled for your merchant profile. This build defaults to USD; configure PAYSTACK_CURRENCY and STORE_CURRENCY consistently. Product supplier costs from CJ are USD. Do not use NGN retail prices with USD cost/profit figures without implementing and maintaining a live FX conversion.
-- Shipping is destination- and product-dependent. Do not promise a universal delivery price or shipping time. Select a valid CJ logistics service per paid order.
-- Product search imports exact variants; inventory should be rechecked in CJ before fulfilment. This starter does not yet run background stock sync or automatic CJ tracking polling.
-- Test on Paystack test mode and CJ sandbox where available. Never place a real customer order until payment, shipping, refund, duties/taxes, privacy and returns policies have been checked.
+## Production limitations / checks
+- CJ freight quotes are live estimates. Confirm the selected origin and service remain valid when submitting; stock and shipping availability can change.
+- Supplier costs and freight quotes are USD. Keep storefront and Paystack currency set to USD unless you add a maintained FX conversion layer. Paystack lists USD as available for eligible Nigerian accounts; account activation and settlement settings must be confirmed with Paystack.
+- The store does not yet automatically pay CJ from your CJ wallet, poll CJ tracking, or sync stock on a schedule. CJ order submission is an admin action after payment.
+- Configure refunds, returns, duties/tax disclosures, privacy policy, customer support, monitoring and backups before live sales. Test with Paystack test mode and CJ sandbox where available.
