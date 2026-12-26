@@ -31,9 +31,8 @@ function award_referral_rewards(PDO $pdo,int $orderId): void {
         $q=$pdo->prepare("SELECT user_id,payment_status FROM orders WHERE id=? FOR UPDATE");
         $q->execute([$orderId]);$o=$q->fetch();
         if(!$o || $o['payment_status']!=='paid'){ $pdo->commit(); return; }
-        $q=$pdo->prepare("SELECT COUNT(*) FROM orders WHERE user_id=? AND payment_status='paid'");
-        $q->execute([(int)$o['user_id']]);
-        if((int)$q->fetchColumn()!==1){ $pdo->commit(); return; }
+        // The first verified successful payment triggers the reward, even if
+        // webhook/callback notifications arrive out of order for multiple orders.
         $q=$pdo->prepare("SELECT id,inviter_id,invitee_id FROM referrals WHERE invitee_id=? AND status='pending' FOR UPDATE");
         $q->execute([(int)$o['user_id']]);$r=$q->fetch();
         if(!$r){ $pdo->commit(); return; }
