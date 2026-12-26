@@ -18,6 +18,6 @@ page_start('Verify email');
 <h1>Verify your email address</h1>
 <?php if($success): ?><div class="alert"><?=e($success)?></div><p><a class="btn" href="login.php">Sign in</a></p>
 <?php elseif($error): ?><div class="alert error"><?=e($error)?></div><p><a href="resend-verification.php">Send a new verification email</a></p>
-<?php else: ?><p>We have created your account. Please open the verification link sent to your email address before signing in.</p><p>Didn't receive it? Check your spam folder or <a href="resend-verification.php">request another verification email</a>.</p><?php endif; ?>
+<?php else: ?><?php if(isset($_GET['sent']) && $_GET['sent']==='0'): ?><p>Your account was created, but the verification email could not be sent. The store email settings need attention. Request another email after SMTP is configured.</p><?php else: ?><p>We have created your account. Please open the verification link sent to your email address before signing in.</p><?php endif; ?><p>Didn't receive it? Check your spam folder or <a href="resend-verification.php">request another verification email</a>.</p><?php endif; ?>
 </div>
 <?php page_end(); ?>
