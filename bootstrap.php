@@ -3,7 +3,9 @@ declare(strict_types=1);
 if (session_status() !== PHP_SESSION_ACTIVE) { $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'); session_set_cookie_params(['httponly'=>true,'secure'=>$secure,'samesite'=>'Lax']); session_start(); }
 require_once __DIR__.'/db.php';
 function e(?string $v): string { return htmlspecialchars($v ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function money($n): string { return e(getenv('STORE_CURRENCY') ?: 'USD').' '.number_format((float)$n,2); }
+function money($n): string { return '₦'.number_format((float)$n,2); }
+function usd_to_ngn(float $usd): float { $rate=(float)(getenv('USD_TO_NGN_RATE')?:'1500'); if($rate<=0) throw new RuntimeException('USD_TO_NGN_RATE must be greater than zero.'); return ceil(($usd*$rate)/100)*100; }
+function usd_cost_to_ngn(float $usd): float { $rate=(float)(getenv('USD_TO_NGN_RATE')?:'1500'); if($rate<=0) throw new RuntimeException('USD_TO_NGN_RATE must be greater than zero.'); return round($usd*$rate,2); }
 function csrf_token(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf']=bin2hex(random_bytes(32)); return $_SESSION['csrf']; }
 function verify_csrf(): void { if ($_SERVER['REQUEST_METHOD']==='POST' && !hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) { http_response_code(419); exit('Your session expired. Go back and try again.'); } }
 function current_user(): ?array { return $_SESSION['user'] ?? null; }
