@@ -64,6 +64,11 @@ try {
 }
 
 
+// Referral programme tables (safe to run on existing databases).
+$pdo->exec("CREATE TABLE IF NOT EXISTS referral_codes (user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT fk_referral_code_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+$pdo->exec("CREATE TABLE IF NOT EXISTS referrals (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, inviter_id BIGINT UNSIGNED NOT NULL, invitee_id BIGINT UNSIGNED NOT NULL UNIQUE, referral_code VARCHAR(20) NOT NULL, status ENUM('pending','qualified') NOT NULL DEFAULT 'pending', qualified_order_id BIGINT UNSIGNED NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, qualified_at TIMESTAMP NULL, CONSTRAINT fk_referral_inviter FOREIGN KEY(inviter_id) REFERENCES users(id), CONSTRAINT fk_referral_invitee FOREIGN KEY(invitee_id) REFERENCES users(id), INDEX(status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+$pdo->exec("CREATE TABLE IF NOT EXISTS referral_rewards (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, order_id BIGINT UNSIGNED NOT NULL, reward_type ENUM('inviter','new_customer') NOT NULL, amount_ngn DECIMAL(12,2) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_referral_reward_order_type(order_id,reward_type), INDEX(user_id), CONSTRAINT fk_referral_reward_user FOREIGN KEY(user_id) REFERENCES users(id), CONSTRAINT fk_referral_reward_order FOREIGN KEY(order_id) REFERENCES orders(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
 // One-time conversion of the existing USD catalogue prices to NGN.
 try {
     $rate = (float) (getenv('USD_TO_NGN_RATE') ?: '1500');
