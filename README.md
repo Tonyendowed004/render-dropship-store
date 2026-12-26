@@ -71,3 +71,21 @@ Set the Paystack webhook URL to `https://YOUR-RENDER-SERVICE/paystack-webhook.ph
 ## Refer & Earn rewards
 
 The database connection automatically creates the referral tables. Customers can open `referral.php` to generate a unique invitation link. A referred customer must register through that link and complete their first successful Paystack NGN order. The inviter receives ₦1,000 referral credit and the new customer receives ₦500 referral credit. Rewards are recorded once per qualifying order and displayed in each customer's referral dashboard. These credits are tracked in the referral ledger; applying them as checkout discounts is not enabled in this release.
+
+## Customer email verification
+
+New customer registrations are inactive until the email address is verified. Verification links expire after 24 hours; customers can request another link from `resend-verification.php`. Existing accounts are kept verified during the database migration so current customers are not locked out.
+
+Configure authenticated SMTP in Render Environment:
+
+| Variable | Example / purpose |
+|---|---|
+| `SMTP_HOST` | Your email provider's SMTP server |
+| `SMTP_PORT` | `587` for STARTTLS, or `465` for implicit SSL |
+| `SMTP_USERNAME` | Full SMTP mailbox/login |
+| `SMTP_PASSWORD` | SMTP app password or mailbox password |
+| `SMTP_FROM_EMAIL` | Verified sender email address |
+| `SMTP_FROM_NAME` | `Unirw Dropship Shop` |
+| `SMTP_ENCRYPTION` | `tls` for port 587, or `ssl` for port 465 |
+
+Use the SMTP host, port and app password supplied by your email provider. Do not put SMTP credentials in GitHub. Registration can be completed while mail delivery is unavailable, but the customer cannot sign in until they receive and use a valid verification link.
