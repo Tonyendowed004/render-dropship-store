@@ -1,0 +1,3 @@
+<?php
+require_once __DIR__.'/bootstrap.php';require_once __DIR__.'/paystack.php';$ref=trim((string)($_GET['reference']??''));if(!$ref){http_response_code(400);exit('Missing reference');}
+try{$id=paystack_verify_order($pdo,$ref);$s=$pdo->prepare('SELECT * FROM orders WHERE id=?');$s->execute([$id]);$o=$s->fetch();page_start('Payment verified');?><div class="panel"><h1>Payment verified</h1><p>Order <?=e($o['order_number'])?> is paid. Save this order number for support.</p><p>Fulfilment: <?=e($o['fulfilment_status'])?></p></div><?php page_end();}catch(Throwable $e){http_response_code(400);page_start('Payment pending');?><div class="panel"><h1>Payment is not confirmed yet</h1><p><?=e($e->getMessage())?></p></div><?php page_end();}

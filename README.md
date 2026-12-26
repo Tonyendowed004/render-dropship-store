@@ -1,37 +1,33 @@
-# Unirw CJ Dropshipping Store — PHP + MySQL starter
+# Unirw CJ Dropshipping Store — PHP + MySQL
 
-This is a security-conscious starter for a PHP/MySQL storefront designed for Render + Aiven and CJ Dropshipping API v2. It is **not yet a complete live-payment/automatic-fulfilment integration**: checkout deliberately saves orders as `pending` / `awaiting_payment`, and it does not submit unpaid orders to CJ. This avoids charging or shipping incorrectly.
+This branch adds Paystack checkout and CJ Dropshipping API integration to the existing PHP/MySQL storefront. Customer registration, login, cart, order history and admin product management remain.
 
-## Included
-- Customer registration/login, hashed passwords, session renewal, role checks, CSRF protection
-- Store catalogue, search, cart, checkout form, customer order history
-- Admin product entry with CJ product/variant IDs, supplier cost, retail price and visibility
-- MySQL schema with order items, estimated gross profit and payment/fulfilment states
-- CJ API token authentication and a generic API request helper
-- Safe error handling (no raw supplier HTML dumped to customers)
+## Features added
+- Secure server-side Paystack transaction initialization, unique references, callback verification and signed webhook validation.
+- Exact amount, currency, reference and successful payment verification before marking an order paid.
+- CJ API v2 authentication and product detail/variant import by PID, product SKU or variant SKU.
+- CJ freight calculation during checkout; the customer chooses an available CJ shipping method and pays the quoted shipping fee with the product total.
+- Paid orders are available in Admin for CJ order submission using the exact quoted carrier and shipping origin. Submission uses CJ payType=3 and creates the CJ order unpaid; the merchant reviews and pays/confirm it in CJ.
 
-## Deploy on Render + Aiven
-1. Push the project folder to your Git repository and connect it to Render as a PHP web service, or use the included Dockerfile.
-2. Run `schema.sql` once against your Aiven MySQL database using your preferred MySQL client. The app intentionally does not create tables on every storefront request.
-3. Add Render environment variables: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `CJ_API_KEY`, `STORE_NAME`, `STORE_CURRENCY`, and a long random `ADMIN_SETUP_KEY`. Add `CJ_PLATFORM_TOKEN` only if CJ supplied/required one. Configure Aiven TLS according to your Aiven connection settings and deployment environment.
-4. Ensure PHP extensions `pdo_mysql` and `curl` are enabled. Do not commit real secrets or `.env` files.
-5. Visit `/admin-setup.php`, enter the setup key and create the first admin. Immediately remove `ADMIN_SETUP_KEY` from Render after the admin is created. The setup page refuses creation if an admin already exists.
-6. Sign in, add a product with the **actual CJ variant ID (`vid`)**, SKU, current supplier cost and retail price. Check the CJ variant/stock in your CJ account before publishing.
-7. Test registration, cart, checkout, order history and admin on a staging deployment first.
+## Existing database migration
+Run `migration-paystack-cj.sql` once on the existing MySQL database before deploying. For a new database, run the updated `schema.sql`.
 
-## CJ API notes
-- API token endpoint: `POST https://developers.cjdropshipping.com/api2.0/v1/authentication/getAccessToken` with JSON `{"apiKey":"..."}`.
-- `CJ-Access-Token` authenticates API calls. CJ's order-create V2 docs also mention the optional `platformToken` header; configure it only if relevant to your account.
-- Order creation requires real recipient country/city/province/address/contact fields and a valid `products` list with a real `vid` or SKU and quantity. Logistics and shipping origin must be selected from valid CJ account/API results.
-- `cj_api.php` provides `cj_request()` but this starter does not yet call order creation. Do not call it until PayPal server-side capture/verification is implemented and tested, and you have chosen whether to create an order only (`payType=3`) or pay from CJ balance (`payType=2`). CJ documents that its old `cjPayUrl` is deprecated.
-- Product query response schemas can vary by endpoint/filters. Implement product sync against the exact endpoint and response fields enabled for your CJ account; do not scrape the CJ website or send browser CSRF cookies to the API.
+## Render environment
+Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, APP_URL (full HTTPS URL), STORE_NAME, STORE_CURRENCY=USD, PAYSTACK_CURRENCY=USD, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, CJ_API_KEY, CJ_DEFAULT_FROM_COUNTRY_CODE (a stock-origin country valid for the CJ products, commonly CN), DEFAULT_MARKUP_PERCENT and ADMIN_SETUP_KEY. Do not commit credentials. Use Paystack test keys until testing is complete. Confirm USD payments are enabled for your Nigerian Paystack account before launch.
 
-## Production checklist before taking real money
-- Integrate PayPal Orders API server-side: create order, capture/verify with PayPal, verify amount/currency and unique order reference, and idempotently mark order paid.
-- After verified payment only, create CJ order using the official endpoint and correct JSON field names; store CJ order ID and sanitized response. Add retry/idempotency handling so network retries cannot duplicate supplier orders.
-- Select a valid CJ logistics service, shipping origin, variant, and stock for each destination. Add order status polling/webhooks and tracking updates.
-- Recalculate retail totals from database only; never trust prices submitted by the browser. Add shipping/tax/refund policies, email notifications, rate limiting, password reset, admin audit logs and backups.
-- Configure HTTPS, Aiven TLS, backups, privacy/terms/returns pages and production monitoring.
+## Paystack webhook
+Set webhook URL to `https://YOUR-SERVICE/paystack-webhook.php` and enable `charge.success`. Configure the current webhook signing secret (whsec_) from Paystack. The handler also supports legacy X-Paystack-Signature during migration.
 
-## Environment variables
-See `.env.example`. Configure values in Render's Environment settings; `.env.example` is documentation only.
+## CJ setup and fulfilment
+1. Create a CJ API key in your CJ account and add it to Render.
+2. Set CJ_DEFAULT_FROM_COUNTRY_CODE to an origin country that has stock for the products you import.
+3. Open Admin > Import products from CJ. Search by PID, product SKU or variant SKU, then import the exact variant.
+4. Check supplier cost, retail price, inventory and product details before publishing.
+5. During checkout, the store requests CJ shipping quotes for the destination and cart. The customer selects a method; its quote is added to Paystack checkout.
+6. After payment verification, open Admin and select Submit to CJ. The store submits the order using the selected logistics service. CJ creates it unpaid (payType=3); sign in to CJ to review the order and pay/confirm it from your CJ balance.
+
+## Production limitations / checks
+- CJ freight quotes are live estimates. Confirm the selected origin and service remain valid when submitting; stock and shipping availability can change.
+- Supplier costs and freight quotes are USD. Keep storefront and Paystack currency set to USD unless you add a maintained FX conversion layer. Paystack lists USD as available for eligible Nigerian accounts; account activation and settlement settings must be confirmed with Paystack.
+- The store does not yet automatically pay CJ from your CJ wallet, poll CJ tracking, or sync stock on a schedule. CJ order submission is an admin action after payment.
+- Configure refunds, returns, duties/tax disclosures, privacy policy, customer support, monitoring and backups before live sales. Test with Paystack test mode and CJ sandbox where available.
