@@ -49,7 +49,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
      $sku=(string)($chosen['variantSku']??$product['productSku']??$item['sku']??'');
      $img=(string)($chosen['variantImage']??$product['bigImage']??$item['bigImage']??$item['productImage']??'');
      $description=(string)($product['description']??'');
-     $price=round($cost*(1+$markup/100),2);
+     $price=ceil(($cost*(float)(getenv('USD_TO_NGN_RATE')?:'1500')*(1+$markup/100))/100)*100;
      $insert->execute([$pid,$vid,$sku,$title,$description,$img,$cost,$price]);
      $success[]=$title;
     }catch(Throwable $one){$failed[]=$name.': '.$one->getMessage();}
@@ -86,7 +86,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $sku=(string)($variant['variantSku']??$p['productSku']??'');
    $img=(string)($variant['variantImage']??$p['bigImage']??'');
    $markup=max(0,(float)(getenv('DEFAULT_MARKUP_PERCENT')?:40));
-   $price=round($cost*(1+$markup/100),2);
+   $price=ceil(($cost*(float)(getenv('USD_TO_NGN_RATE')?:'1500')*(1+$markup/100))/100)*100;
    $s=$pdo->prepare('INSERT INTO products(cj_pid,cj_vid,sku,title,description,image_url,supplier_cost,price,active) VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE cj_pid=VALUES(cj_pid),sku=VALUES(sku),title=VALUES(title),description=VALUES(description),image_url=VALUES(image_url),supplier_cost=VALUES(supplier_cost),price=VALUES(price),active=1');
    $s->execute([(string)($p['pid']??''),$vid,$sku,$title,(string)($p['description']??''),$img,$cost,$price]);
    flash('CJ variant imported and made visible in the storefront. Review its retail price, shipping and stock before selling.');
@@ -126,7 +126,7 @@ page_start('Import CJ products');
  <?php foreach($catalogue as $item):$pid=(string)($item['id']??$item['pid']??$item['productId']??'');$name=(string)($item['nameEn']??$item['productNameEn']??'CJ product');$image=(string)($item['bigImage']??$item['productImage']??'');$cost=(string)($item['sellPrice']??'');$sku=(string)($item['sku']??$item['spu']??$item['productSku']??'');?>
   <div style="display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #ddd">
    <?php if($image):?><img src="<?=e($image)?>" alt="" style="width:88px;height:88px;object-fit:contain"><?php endif?>
-   <div style="flex:1"><strong><?=e($name)?></strong><br><small>SKU: <?=e($sku)?> · Supplier price: $<?=e($cost)?></small></div>
+   <div style="flex:1"><strong><?=e($name)?></strong><br><small>SKU: <?=e($sku)?> · Supplier cost: $<?=e($cost)?> · Estimated retail: <?=money(ceil(((float)$cost*(float)(getenv('USD_TO_NGN_RATE')?:'1500')*(1+(float)(getenv('DEFAULT_MARKUP_PERCENT')?:40)/100))/100)*100)?></small></div>
    <form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="view"><input type="hidden" name="pid" value="<?=e($pid)?>"><button type="submit" <?= $pid===''?'disabled':''?>>Choose variant</button></form>
   </div>
  <?php endforeach?>
